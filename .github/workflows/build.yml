@@ -35,6 +35,9 @@ jobs:
           brew install make ldid dpkg
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           git clone --depth 1 --recursive '${{ matrix.theos_repo }}' "$RUNNER_TEMP/theos"
+          mkdir -p "$RUNNER_TEMP/theos/private-stubs/Preferences.framework"
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/theos/sdks/master/iPhoneOS16.5.sdk/System/Library/PrivateFrameworks/Preferences.framework/Preferences.tbd' -o "$RUNNER_TEMP/theos/private-stubs/Preferences.framework/Preferences.tbd"
+          test -s "$RUNNER_TEMP/theos/private-stubs/Preferences.framework/Preferences.tbd"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
       - name: Build and inspect DEB
         run: |

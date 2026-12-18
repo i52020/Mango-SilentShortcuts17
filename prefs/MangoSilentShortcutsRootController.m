@@ -2,14 +2,131 @@
 #import <Preferences/PSSpecifier.h>
 #import <UIKit/UIKit.h>
 #import <CoreImage/CoreImage.h>
+#import <QuartzCore/QuartzCore.h>
 #import <notify.h>
+#include <math.h>
 
 static NSString * const kSettingsPath = @"/var/mobile/Library/Preferences/com.silentshortcuts17.tweak.plist";
 
+
+static UIColor *MangoAccent(void) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark ?
+            [UIColor colorWithRed:0.89 green:0.69 blue:1.0 alpha:1.0] :
+            [UIColor colorWithRed:0.64 green:0.29 blue:0.62 alpha:1.0];
+    }];
+}
+
+@interface MangoGradientCard : UIView
+@end
+@implementation MangoGradientCard
++ (Class)layerClass { return CAGradientLayer.class; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    UIColor *a = dark ? [UIColor colorWithRed:0.32 green:0.18 blue:0.32 alpha:1] : [UIColor colorWithRed:1.0 green:0.89 blue:0.93 alpha:1];
+    UIColor *b = dark ? [UIColor colorWithRed:0.24 green:0.20 blue:0.37 alpha:1] : [UIColor colorWithRed:0.90 green:0.86 blue:0.99 alpha:1];
+    CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
+    gradient.colors = @[(__bridge id)a.CGColor, (__bridge id)b.CGColor];
+    gradient.startPoint = CGPointMake(0, 0);
+    gradient.endPoint = CGPointMake(1, 1);
+    self.layer.cornerRadius = 24;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.masksToBounds = YES;
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    [self setNeedsLayout];
+}
+@end
+
+static UITableView *MangoFindTable(UIView *view) {
+    if ([view isKindOfClass:UITableView.class]) return (UITableView *)view;
+    for (UIView *child in view.subviews) {
+        UITableView *found = MangoFindTable(child);
+        if (found) return found;
+    }
+    return nil;
+}
+
+static void MangoTintSwitches(UIView *view) {
+    if ([view isKindOfClass:UISwitch.class]) {
+        ((UISwitch *)view).onTintColor = MangoAccent();
+        return;
+    }
+    for (UIView *child in view.subviews) MangoTintSwitches(child);
+}
+
+static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
+    UILabel *label = [UILabel new];
+    label.text = text;
+    label.font = font;
+    label.textColor = color;
+    label.numberOfLines = 0;
+    label.adjustsFontForContentSizeCategory = YES;
+    return label;
+}
+
 @interface MangoSilentShortcutsRootController : PSListController
+@property(nonatomic, weak) UITableView *mangoTable;
+@property(nonatomic, strong) UIView *mangoHeader;
 @end
 
 @implementation MangoSilentShortcutsRootController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.tintColor = MangoAccent();
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    UITableView *table = MangoFindTable(self.view);
+    if (!table) return;
+    if (!self.mangoHeader || self.mangoTable != table) {
+        self.mangoTable = table;
+        self.mangoHeader = [self mangoMakeHeader];
+        self.mangoHeader.frame = CGRectMake(0, 0, CGRectGetWidth(table.bounds), 182);
+        table.tableHeaderView = self.mangoHeader;
+    }
+    CGFloat width = CGRectGetWidth(table.bounds);
+    if (width > 0 && fabs(CGRectGetWidth(self.mangoHeader.frame) - width) > 1.0) {
+        self.mangoHeader.frame = CGRectMake(0, 0, width, 182);
+        table.tableHeaderView = self.mangoHeader;
+    }
+    table.tintColor = MangoAccent();
+    for (UITableViewCell *cell in table.visibleCells) MangoTintSwitches(cell);
+}
+- (UIView *)mangoMakeHeader {
+    UIView *header = [UIView new];
+    header.backgroundColor = UIColor.clearColor;
+    MangoGradientCard *card = [MangoGradientCard new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [header addSubview:card];
+
+    UILabel *brand = MangoLabel(@"🥭  M A N G O", [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold], MangoAccent());
+    UILabel *title = MangoLabel(@"禁用快捷指令通知", [UIFont systemFontOfSize:25 weight:UIFontWeightBold], UIColor.labelColor);
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.75;
+    title.numberOfLines = 1;
+    UILabel *tagline = MangoLabel(@"静默运行，保留每一份便捷。", [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor);
+    UILabel *version = MangoLabel(@"iOS 17.0  ·  0.1.0beta3", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[brand, title, tagline, version]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentLeading;
+    stack.spacing = 6;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16],
+        [card.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16],
+        [card.topAnchor constraintEqualToAnchor:header.topAnchor constant:10],
+        [card.bottomAnchor constraintEqualToAnchor:header.bottomAnchor constant:-10],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20],
+        [stack.centerYAnchor constraintEqualToAnchor:card.centerYAnchor]
+    ]];
+    return header;
+}
 - (NSArray *)specifiers {
     if (!_specifiers) {
         _specifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] mutableCopy];
@@ -76,8 +193,10 @@ static NSString * const kSettingsPath = @"/var/mobile/Library/Preferences/com.si
     UIViewController *page = [UIViewController new];
     page.title = @"添加 Mango 微信";
     page.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    page.view.tintColor = MangoAccent();
     UILabel *name = [UILabel new];
-    name.text = @"Mango";
+    name.text = @"🥭 Mango";
+    name.textColor = MangoAccent();
     name.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle1];
     name.textAlignment = NSTextAlignmentCenter;
     UIImageView *code = [[UIImageView alloc] initWithImage:image];
@@ -85,7 +204,9 @@ static NSString * const kSettingsPath = @"/var/mobile/Library/Preferences/com.si
     code.layer.magnificationFilter = @"nearest";
     UIView *whiteCard = [UIView new];
     whiteCard.backgroundColor = UIColor.whiteColor;
-    whiteCard.layer.cornerRadius = 16;
+    whiteCard.layer.cornerRadius = 24;
+    whiteCard.layer.cornerCurve = kCACornerCurveContinuous;
+    whiteCard.layer.masksToBounds = YES;
     code.translatesAutoresizingMaskIntoConstraints = NO;
     [whiteCard addSubview:code];
     [NSLayoutConstraint activateConstraints:@[

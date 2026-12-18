@@ -18,7 +18,7 @@ static void ReloadMasterSwitch(void) {
 }
 static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
 
-// SilentShortcuts17 0.1.0beta2 — experimental, SpringBoard only.
+// SilentShortcuts17 0.1.0beta3 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
 static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;
