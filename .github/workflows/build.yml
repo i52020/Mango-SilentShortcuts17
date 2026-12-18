@@ -54,7 +54,9 @@ jobs:
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
             test "$(dpkg-deb -f "$deb" Name)" = '禁用快捷指令通知'
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
-            cp "$deb" "output/SilentShortcuts17_0.1.0_${{ matrix.scheme }}.deb"
+            version=$(dpkg-deb -f "$deb" Version)
+            test "$version" = "$(sed -n 's/^Version: //p' control)"
+            cp "$deb" "output/SilentShortcuts17_${version}_${{ matrix.scheme }}.deb"
           done
       - name: Upload DEB
         uses: actions/upload-artifact@v4
