@@ -49,6 +49,22 @@ jobs:
             sips -s format png -z "$1" "$1" prefs/Resources/MangoIcon.jpg --out "prefs/Resources/$2" >/dev/null
             cp "prefs/Resources/$2" "layout/Library/PreferenceLoader/Preferences/$2"
           done
+          # Synchronize all visible version labels from the package control file.
+          export MANGO_VERSION="$(sed -n 's/^Version: //p' control)"
+          python3 - <<'PY'
+          import os, re, pathlib, plistlib
+          version = os.environ["MANGO_VERSION"]
+          p = pathlib.Path("prefs/MangoSilentShortcutsRootController.m")
+          source, count = re.subn(r'(iOS 16–27\.0\.2  ·  )[^"]+', lambda m: m.group(1) + version, p.read_text())
+          assert count == 1, "Header version label missing or ambiguous"
+          p.write_text(source)
+          p = pathlib.Path("prefs/Resources/Root.plist")
+          root = plistlib.loads(p.read_bytes())
+          rows = [row for row in root["items"] if row.get("label", "").startswith("当前版本：")]
+          assert len(rows) == 1
+          rows[0]["label"] = "当前版本：" + version
+          p.write_bytes(plistlib.dumps(root))
+          PY
           make clean
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
           mkdir -p output
@@ -87,6 +103,9 @@ jobs:
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
             version=$(dpkg-deb -f "$deb" Version)
             test "$version" = "$(sed -n 's/^Version: //p' control)"
+            LC_ALL=C grep -aFq "$version" "$pref"
+            root_plist=$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Root.plist' -print -quit)
+            test "$(python3 -c 'import plistlib,sys; print(next(x["label"] for x in plistlib.load(open(sys.argv[1],"rb"))["items"] if x.get("label","").startswith("当前版本：")))' "$root_plist")" = "当前版本：$version"
             cp "$deb" "output/禁用快捷指令通知_${version}_${{ matrix.scheme }}.deb"
           done
       - name: Upload DEB
