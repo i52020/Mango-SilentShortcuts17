@@ -49,7 +49,8 @@ jobs:
             dpkg-deb -x "$deb" "$scratch"
             dylib=$(find "$scratch" -name 'SilentShortcuts17.dylib' -print -quit)
             test -n "$dylib"
-            xcrun lipo -verify_arch arm64 arm64e "$dylib"
+            xcrun lipo "$dylib" -verify_arch arm64 arm64e
+            xcrun lipo "$dylib" -archs
             xcrun otool -L "$dylib"
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
             test "$(dpkg-deb -f "$deb" Name)" = '禁用快捷指令通知'
