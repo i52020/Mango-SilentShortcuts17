@@ -103,7 +103,7 @@ jobs:
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
             version=$(dpkg-deb -f "$deb" Version)
             test "$version" = "$(sed -n 's/^Version: //p' control)"
-            LC_ALL=C grep -aFq "$version" "$pref"
+            python3 -c 'import sys,pathlib; b=pathlib.Path(sys.argv[1]).read_bytes(); v=sys.argv[2]; assert any(v.encode(e) in b for e in ("utf-8","utf-16-le","utf-16-be")), "Header version missing in compiled bundle"' "$pref" "$version"
             root_plist=$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Root.plist' -print -quit)
             test "$(python3 -c 'import plistlib,sys; print(next(x["label"] for x in plistlib.load(open(sys.argv[1],"rb"))["items"] if x.get("label","").startswith("当前版本：")))' "$root_plist")" = "当前版本：$version"
             cp "$deb" "output/禁用快捷指令通知_${version}_${{ matrix.scheme }}.deb"
