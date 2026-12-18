@@ -8,6 +8,8 @@ on:
       - 'Makefile'
       - 'control'
       - 'SilentShortcuts17.plist'
+      - 'prefs/**'
+      - 'layout/**'
 permissions:
   contents: read
 jobs:
@@ -52,6 +54,13 @@ jobs:
             xcrun lipo "$dylib" -verify_arch arm64 arm64e
             xcrun lipo "$dylib" -archs
             xcrun otool -L "$dylib"
+            pref=$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/MangoSilentShortcutsPrefs' -print -quit)
+            test -n "$pref"
+            xcrun lipo "$pref" -verify_arch arm64 arm64e
+            xcrun otool -L "$pref"
+            test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Root.plist' -print -quit)"
+            test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Community.plist' -print -quit)"
+            test -n "$(find "$scratch" -path '*/PreferenceLoader/Preferences/MangoSilentShortcutsPrefs.plist' -print -quit)"
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
             test "$(dpkg-deb -f "$deb" Name)" = '禁用快捷指令通知'
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'

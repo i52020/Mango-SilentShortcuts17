@@ -5,8 +5,20 @@
 #import <substrate.h>
 #import <dlfcn.h>
 #include <string.h>
+#include <stdatomic.h>
+#include <stdbool.h>
+#import <notify.h>
 
-// SilentShortcuts17 0.1.0 — experimental, SpringBoard only.
+static atomic_bool masterEnabled = true;
+static int preferencesToken;
+static NSString * const kSettingsPath = @"/var/mobile/Library/Preferences/com.silentshortcuts17.tweak.plist";
+static void ReloadMasterSwitch(void) {
+    NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:kSettingsPath];
+    atomic_store(&masterEnabled, p[@"Enabled"] ? [p[@"Enabled"] boolValue] : true);
+}
+static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
+
+// SilentShortcuts17 0.1.0beta2 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
 static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;
@@ -63,7 +75,7 @@ static BOOL IsShortcutsElement(id element) {
 
 static void HookPost(id self, SEL cmd, id request) {
     NSString *section = ReadString(request, @"sectionIdentifier");
-    if (muteNotifications && IsShortcutsID(section)) {
+    if (Enabled() && muteNotifications && IsShortcutsID(section)) {
         if (diagnostic) NSLog(@"[SilentShortcuts17] muted notification section=%@", section);
         return;
     }
@@ -72,7 +84,7 @@ static void HookPost(id self, SEL cmd, id request) {
 
 static void HookPublish(id self, SEL cmd, id bulletin, unsigned long long destinations) {
     NSString *section = ReadString(bulletin, @"sectionID");
-    if (muteNotifications && IsShortcutsID(section)) {
+    if (Enabled() && muteNotifications && IsShortcutsID(section)) {
         if (diagnostic) NSLog(@"[SilentShortcuts17] muted bulletin section=%@", section);
         return;
     }
@@ -87,12 +99,12 @@ static id ElementFromOverrider(id overrider) {
 
 static NSInteger HookMinimum(id self, SEL cmd) {
     NSInteger original = ((NSInteger (*)(id, SEL))origMinimum)(self, cmd);
-    if (muteIsland && IsShortcutsElement(ElementFromOverrider(self))) return 0;
+    if (Enabled() && muteIsland && IsShortcutsElement(ElementFromOverrider(self))) return 0;
     return original;
 }
 
 static void TryHideElement(id element, NSUInteger attemptsLeft) {
-    if (!muteIsland || !element || !IsShortcutsElement(element) || !overriderForElement) return;
+    if (!Enabled() || !muteIsland || !element || !IsShortcutsElement(element) || !overriderForElement) return;
     SEL isValid = NSSelectorFromString(@"isValid");
     if (HasSignature(object_getClass(element), isValid, "B", "") &&
         !((BOOL (*)(id, SEL))objc_msgSend)(element, isValid)) return;
@@ -114,7 +126,7 @@ static void TryHideElement(id element, NSUInteger attemptsLeft) {
 }
 
 static void ObserveRegistration(id element, id assertion) {
-    if (!element || !assertion) return;
+    if (!Enabled() || !element || !assertion) return;
     if (diagnostic) {
         NSLog(@"[SilentShortcuts17] island class=%@ client=%@ element=%@ app=%@",
               NSStringFromClass(object_getClass(element)),
@@ -155,8 +167,9 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
         if (![[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
         NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
         if (os.majorVersion != 17 || os.minorVersion != 0 || os.patchVersion != 0) return;
-        NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:
-            @"/var/mobile/Library/Preferences/com.silentshortcuts17.tweak.plist"];
+        ReloadMasterSwitch();
+        notify_register_dispatch("com.silentshortcuts17.tweak/preferences.changed", &preferencesToken, dispatch_get_main_queue(), ^(int token) { (void)token; ReloadMasterSwitch(); });
+        NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:kSettingsPath];
         if (p[@"MuteNotifications"]) muteNotifications = [p[@"MuteNotifications"] boolValue];
         if (p[@"MuteIsland"]) muteIsland = [p[@"MuteIsland"] boolValue];
         if (p[@"Diagnostic"]) diagnostic = [p[@"Diagnostic"] boolValue];
