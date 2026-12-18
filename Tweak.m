@@ -120,7 +120,7 @@ static void TryHideElement(id element, NSUInteger attemptsLeft) {
         return;
     }
     if (!HasSignature(object_getClass(overrider), setter, "v", "qq")) return;
-    // Candidate layout values; iOS 17 semantics require hardware validation.
+    // Private layout values; iOS 16 compatibility requires hardware validation.
     ((void (*)(id, SEL, NSInteger, NSInteger))objc_msgSend)(overrider, setter, 0, 3);
     if (diagnostic) NSLog(@"[SilentShortcuts17] requested hidden layout for Shortcuts element");
 }
@@ -166,7 +166,8 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
     @autoreleasepool {
         if (![[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
         NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
-        if (os.majorVersion != 17 || os.minorVersion != 0 || os.patchVersion != 0) return;
+        BOOL supported = (os.majorVersion == 16) || (os.majorVersion == 17 && os.minorVersion == 0 && os.patchVersion == 0);
+        if (!supported) return;
         ReloadMasterSwitch();
         notify_register_dispatch("com.silentshortcuts17.tweak/preferences.changed", &preferencesToken, dispatch_get_main_queue(), ^(int token) { (void)token; ReloadMasterSwitch(); });
         NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:kSettingsPath];

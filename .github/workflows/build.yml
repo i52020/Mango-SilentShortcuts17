@@ -65,7 +65,7 @@ jobs:
             test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Community.plist' -print -quit)"
             test -n "$(find "$scratch" -path '*/PreferenceLoader/Preferences/MangoSilentShortcutsPrefs.plist' -print -quit)"
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
-            test "$(dpkg-deb -f "$deb" Name)" = '禁用快捷指令通知'
+            test "$(dpkg-deb -f "$deb" Name)" = '屏蔽快捷指令通知'
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
             version=$(dpkg-deb -f "$deb" Version)
             test "$version" = "$(sed -n 's/^Version: //p' control)"

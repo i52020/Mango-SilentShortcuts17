@@ -34,10 +34,13 @@ static UIColor *MangoAccent(void) {
     self.layer.cornerCurve = kCACornerCurveContinuous;
     self.layer.masksToBounds = YES;
 }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
     [self setNeedsLayout];
 }
+#pragma clang diagnostic pop
 @end
 
 static UITableView *MangoFindTable(UIView *view) {
@@ -104,12 +107,12 @@ static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
     [header addSubview:card];
 
     UILabel *brand = MangoLabel(@"🥭  M A N G O", [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold], MangoAccent());
-    UILabel *title = MangoLabel(@"禁用快捷指令通知", [UIFont systemFontOfSize:25 weight:UIFontWeightBold], UIColor.labelColor);
+    UILabel *title = MangoLabel(@"屏蔽快捷指令通知", [UIFont systemFontOfSize:25 weight:UIFontWeightBold], UIColor.labelColor);
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.75;
     title.numberOfLines = 1;
     UILabel *tagline = MangoLabel(@"静默运行，保留每一份便捷。", [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor);
-    UILabel *version = MangoLabel(@"iOS 17.0  ·  0.1.0beta3", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
+    UILabel *version = MangoLabel(@"iOS 16.x / 17.0  ·  0.1.0beta3", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[brand, title, tagline, version]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentLeading;
