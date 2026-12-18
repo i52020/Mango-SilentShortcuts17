@@ -1,0 +1,64 @@
+name: Mango - SilentShortcuts17 DEB
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'Tweak.m'
+      - 'Makefile'
+      - 'control'
+      - 'SilentShortcuts17.plist'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: rootless
+            package_arch: iphoneos-arm64
+            theos_repo: https://github.com/theos/theos.git
+          - scheme: roothide
+            package_arch: iphoneos-arm64e
+            theos_repo: https://github.com/roothide/theos.git
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Xcode and packaging tools
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          brew install make ldid dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          git clone --depth 1 --recursive '${{ matrix.theos_repo }}' "$RUNNER_TEMP/theos"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+      - name: Build and inspect DEB
+        run: |
+          set -euo pipefail
+          sed -i '' 's/^Architecture:.*/Architecture: ${{ matrix.package_arch }}/' control
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
+          mkdir -p output
+          for deb in packages/*.deb; do
+            test -f "$deb"
+            dpkg-deb -I "$deb"
+            dpkg-deb -c "$deb"
+            scratch=$(mktemp -d)
+            dpkg-deb -x "$deb" "$scratch"
+            dylib=$(find "$scratch" -name 'SilentShortcuts17.dylib' -print -quit)
+            test -n "$dylib"
+            xcrun lipo -verify_arch arm64 arm64e "$dylib"
+            xcrun otool -L "$dylib"
+            test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
+            test "$(dpkg-deb -f "$deb" Name)" = '禁用快捷指令通知'
+            test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
+            cp "$deb" "output/SilentShortcuts17_0.1.0_${{ matrix.scheme }}.deb"
+          done
+      - name: Upload DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: SilentShortcuts17-${{ matrix.scheme }}
+          path: output/*.deb
+          if-no-files-found: error
