@@ -43,6 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           sed -i '' 's/^Architecture:.*/Architecture: ${{ matrix.package_arch }}/' control
+          # Generate native-sized Settings icons from the supplied artwork.
+          for pair in '29 icon.png' '58 icon@2x.png' '87 icon@3x.png'; do
+            set -- $pair
+            sips -s format png -z "$1" "$1" prefs/Resources/MangoIcon.jpg --out "prefs/Resources/$2" >/dev/null
+            cp "prefs/Resources/$2" "layout/Library/PreferenceLoader/Preferences/$2"
+          done
           make clean
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
           mkdir -p output
@@ -62,6 +68,11 @@ jobs:
             xcrun lipo "$pref" -verify_arch arm64 arm64e
             xcrun otool -L "$pref"
             test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Root.plist' -print -quit)"
+            for icon in icon.png icon@2x.png icon@3x.png; do
+              test -n "$(find "$scratch" -path "*/MangoSilentShortcutsPrefs.bundle/$icon" -print -quit)"
+              test -n "$(find "$scratch" -path "*/PreferenceLoader/Preferences/$icon" -print -quit)"
+            done
+            test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/MangoIcon.jpg' -print -quit)"
             test -n "$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Community.plist' -print -quit)"
             test -n "$(find "$scratch" -path '*/PreferenceLoader/Preferences/MangoSilentShortcutsPrefs.plist' -print -quit)"
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'

@@ -18,7 +18,7 @@ static void ReloadMasterSwitch(void) {
 }
 static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
 
-// SilentShortcuts17 0.1.0beta3 — experimental, SpringBoard only.
+// SilentShortcuts17 0.1.0beta4 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
 static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;
@@ -166,7 +166,7 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
     @autoreleasepool {
         if (![[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
         NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
-        BOOL supported = (os.majorVersion == 16) || (os.majorVersion == 17 && os.minorVersion == 0 && os.patchVersion == 0);
+        BOOL supported = os.majorVersion == 16 || os.majorVersion == 17 || os.majorVersion == 18 || os.majorVersion == 26 || (os.majorVersion == 27 && os.minorVersion == 0 && os.patchVersion <= 2);
         if (!supported) return;
         ReloadMasterSwitch();
         notify_register_dispatch("com.silentshortcuts17.tweak/preferences.changed", &preferencesToken, dispatch_get_main_queue(), ^(int token) { (void)token; ReloadMasterSwitch(); });
@@ -178,6 +178,11 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
         if (muteNotifications) {
             Install(@"NCNotificationDispatcher", @"postNotificationWithRequest:", "v", "@", (IMP)HookPost, &origPost);
             Install(@"BBServer", @"publishBulletin:destinations:", "v", "@Q", (IMP)HookPublish, &origPublish);
+        }
+        // Do not assume private layout enum values remain identical on newer releases.
+        if (os.majorVersion >= 18) {
+            NSLog(@"[SilentShortcuts17] newer OS: notification hooks only; island layout not validated");
+            return;
         }
         if (!muteIsland && !diagnostic) return;
         void *handle = dlopen("/System/Library/PrivateFrameworks/SystemApertureUI.framework/SystemApertureUI", RTLD_LAZY);

@@ -1,9 +1,9 @@
 Package: com.silentshortcuts17.tweak
 Name: 屏蔽快捷指令通知
-Version: 0.1.0beta3
+Version: 0.1.0beta4
 Architecture: iphoneos-arm64
-Description: Mango 为大家开发了屏蔽快捷指令通知的插件，iOS 17.0 已有基础功能实机测试；iOS 16.x 兼容性测试版。
+Description: Mango 为大家开发了屏蔽快捷指令通知的插件，目标 iOS 16.0–27.0.2（需支持插件注入的越狱环境）；仅 iOS 17.0 的早期版本已实机验证，其余系统为实验性兼容。
 Maintainer: Mango
 Author: Mango
 Section: Tweaks
-Depends: firmware (>= 16.0), firmware (<< 17.0.1), mobilesubstrate, preferenceloader
+Depends: firmware (>= 16.0), firmware (<< 27.0.3), mobilesubstrate, preferenceloader

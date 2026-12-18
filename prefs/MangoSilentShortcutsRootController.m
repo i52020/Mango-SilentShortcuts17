@@ -112,8 +112,24 @@ static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
     title.minimumScaleFactor = 0.75;
     title.numberOfLines = 1;
     UILabel *tagline = MangoLabel(@"静默运行，保留每一份便捷。", [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor);
-    UILabel *version = MangoLabel(@"iOS 16.x / 17.0  ·  0.1.0beta3", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[brand, title, tagline, version]];
+    UILabel *version = MangoLabel(@"iOS 16–27.0.2  ·  0.1.0beta4", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
+    NSString *imagePath = [[NSBundle bundleForClass:self.class] pathForResource:@"MangoIcon" ofType:@"jpg"];
+    UIImage *image = imagePath ? [UIImage imageWithContentsOfFile:imagePath] : nil;
+    UIImageView *icon = [[UIImageView alloc] initWithImage:image];
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    icon.layer.cornerRadius = 12;
+    icon.layer.cornerCurve = kCACornerCurveContinuous;
+    icon.clipsToBounds = YES;
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.widthAnchor constraintEqualToConstant:44],
+        [icon.heightAnchor constraintEqualToConstant:44]
+    ]];
+    UIStackView *brandRow = [[UIStackView alloc] initWithArrangedSubviews:image ? @[icon, brand] : @[brand]];
+    brandRow.axis = UILayoutConstraintAxisHorizontal;
+    brandRow.alignment = UIStackViewAlignmentCenter;
+    brandRow.spacing = 10;
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[brandRow, title, tagline, version]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentLeading;
     stack.spacing = 6;
