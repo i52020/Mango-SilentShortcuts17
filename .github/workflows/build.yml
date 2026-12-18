@@ -87,11 +87,11 @@ jobs:
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
             version=$(dpkg-deb -f "$deb" Version)
             test "$version" = "$(sed -n 's/^Version: //p' control)"
-            cp "$deb" "output/SilentShortcuts17_${version}_${{ matrix.scheme }}.deb"
+            cp "$deb" "output/禁用快捷指令通知_${version}_${{ matrix.scheme }}.deb"
           done
       - name: Upload DEB
         uses: actions/upload-artifact@v4
         with:
-          name: SilentShortcuts17-${{ matrix.scheme }}
+          name: 禁用快捷指令通知-${{ matrix.scheme }}
           path: output/*.deb
           if-no-files-found: error
