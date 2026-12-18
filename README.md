@@ -1,6 +1,6 @@
 # Mango · 屏蔽快捷指令通知
 
-0.1.0beta4
+0.1.0beta5
 
 - 目标系统 iOS 16.0–27.0.2，前提是有可用的 Rootless / RootHide 插件注入环境。
 - iOS 17.0：Beta1 基础功能由用户实机测试通过；新版设置待测试。
@@ -8,3 +8,5 @@
 - iOS 18/26/27：仅尝试已知通知接口，灵动岛暂时禁用，避免使用未确认的布局枚举；不代表已经适配成功。
 - 设置入口与顶部卡片使用用户提供的粉紫图标；CI 根据 MangoIcon.jpg 生成 1x/2x/3x PNG。
 - 保留包标识与配置路径，支持覆盖升级。
+
+Beta5：为共享 PreferenceLoader 目录中的全部图标使用插件专属文件名，修复与其他插件的 icon.png / icon@2x.png / icon@3x.png 重名冲突。不使用 Replaces、Conflicts 或强制覆盖其他软件包。
