@@ -1,6 +1,6 @@
 # Mango · 屏蔽快捷指令通知
 
-0.1.0beta5
+0.1.0beta6
 
 - 目标系统 iOS 16.0–27.0.2，前提是有可用的 Rootless / RootHide 插件注入环境。
 - iOS 17.0：Beta1 基础功能由用户实机测试通过；新版设置待测试。
@@ -10,3 +10,5 @@
 - 保留包标识与配置路径，支持覆盖升级。
 
 Beta5：为共享 PreferenceLoader 目录中的全部图标使用插件专属文件名，修复与其他插件的 icon.png / icon@2x.png / icon@3x.png 重名冲突。不使用 Replaces、Conflicts 或强制覆盖其他软件包。
+
+Beta6：精简软件包简介，保留 Beta5 的功能、系统范围限制及文件冲突修复。

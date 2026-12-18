@@ -5,7 +5,7 @@
 <key>CFBundleName</key><string>MangoSilentShortcutsPrefs</string>
 <key>CFBundleExecutable</key><string>MangoSilentShortcutsPrefs</string>
 <key>CFBundlePackageType</key><string>BNDL</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleIconFile</key><string>com.silentshortcuts17.tweak-icon.png</string>
 <key>NSPrincipalClass</key><string>MangoSilentShortcutsRootController</string>
