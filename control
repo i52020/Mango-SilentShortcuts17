@@ -1,0 +1,9 @@
+Package: com.silentshortcuts17.tweak
+Name: 禁用快捷指令通知
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Mango 为大家开发了禁用快捷指令通知的插件，测试目标系统：iOS 17.0。
+Maintainer: Mango
+Author: Mango
+Section: Tweaks
+Depends: firmware (= 17.0), mobilesubstrate
