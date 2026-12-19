@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = SilentShortcuts17
 SilentShortcuts17_FILES = Tweak.m
 SilentShortcuts17_CFLAGS = -fobjc-arc
-SilentShortcuts17_FRAMEWORKS = Foundation UIKit
+SilentShortcuts17_FRAMEWORKS = Foundation UIKit QuartzCore
 SilentShortcuts17_LIBRARIES = substrate
 include $(THEOS_MAKE_PATH)/tweak.mk
 

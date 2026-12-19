@@ -9,8 +9,8 @@
 #include <stdbool.h>
 #import <notify.h>
 
-#define MANGO_INSTALL_TITLE @"屏蔽快捷指令通知"
-#define MANGO_INSTALL_VERSION @"0.1.0beta7"
+#define MANGO_INSTALL_TITLE @"芒果禁用快捷指令通知"
+#define MANGO_INSTALL_VERSION @"0.1.0beta8"
 #define MANGO_INSTALL_ID @"com.silentshortcuts17.tweak"
 #define MANGO_INSTALL_BUNDLE @"MangoSilentShortcutsPrefs"
 #define MANGO_INSTALL_ICON @"MangoIcon.jpg"
@@ -26,7 +26,7 @@ static void ReloadMasterSwitch(void) {
 }
 static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
 
-// SilentShortcuts17 0.1.0beta7 — experimental, SpringBoard only.
+// SilentShortcuts17 0.1.0beta8 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
 static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;

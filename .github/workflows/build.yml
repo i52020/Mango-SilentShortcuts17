@@ -1,4 +1,4 @@
-name: Mango - SilentShortcuts17 DEB
+name: 芒果禁用快捷指令通知 0.1.0beta8 编译
 on:
   workflow_dispatch:
   push:
@@ -15,6 +15,8 @@ permissions:
   contents: read
 jobs:
   build:
+    name: Build ${{ matrix.scheme }}
+    timeout-minutes: 35
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -28,18 +30,26 @@ jobs:
             theos_repo: https://github.com/roothide/theos.git
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare Xcode and packaging tools
+      - name: Install toolchain
+        env:
+          THEOS_REPO: ${{ matrix.theos_repo }}
         run: |
           set -euo pipefail
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-path
-          brew install make ldid dpkg
+          brew install ldid dpkg make
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          git clone --depth 1 --recursive '${{ matrix.theos_repo }}' "$RUNNER_TEMP/theos"
-          mkdir -p "$RUNNER_TEMP/theos/private-stubs/Preferences.framework"
-          curl --fail --location --retry 3 'https://raw.githubusercontent.com/theos/sdks/master/iPhoneOS16.5.sdk/System/Library/PrivateFrameworks/Preferences.framework/Preferences.tbd' -o "$RUNNER_TEMP/theos/private-stubs/Preferences.framework/Preferences.tbd"
-          test -s "$RUNNER_TEMP/theos/private-stubs/Preferences.framework/Preferences.tbd"
-          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          export THEOS="$RUNNER_TEMP/theos"
+          git clone --recursive "$THEOS_REPO" "$THEOS"
+          git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
+          mkdir -p "$THEOS/sdks" "$THEOS/private-stubs/Preferences.framework"
+          for sdk in "$RUNNER_TEMP/theos-sdks/"*.sdk; do
+            [ -d "$sdk" ] || continue
+            ln -s "$sdk" "$THEOS/sdks/$(basename "$sdk")"
+          done
+          cp "$THEOS/sdks/iPhoneOS16.5.sdk/System/Library/PrivateFrameworks/Preferences.framework/Preferences.tbd" "$THEOS/private-stubs/Preferences.framework/Preferences.tbd"
+          test -s "$THEOS/private-stubs/Preferences.framework/Preferences.tbd"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git -C "$THEOS" rev-parse HEAD
       - name: Build and inspect DEB
         run: |
           set -euo pipefail
@@ -66,8 +76,7 @@ jobs:
           rows[0]["label"] = "当前版本：" + version
           p.write_bytes(plistlib.dumps(root))
           PY
-          make clean
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
+          make clean package TARGET=iphone:clang:16.5:16.0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
           mkdir -p output
           for deb in packages/*.deb; do
             test -f "$deb"
@@ -78,7 +87,7 @@ jobs:
             test -x "$scripts/postrm"
             sh -n "$scripts/postinst"
             sh -n "$scripts/postrm"
-            grep -F '0.1.0beta7' "$scripts/postinst"
+            grep -F '0.1.0beta8' "$scripts/postinst"
             dpkg-deb -c "$deb"
             scratch=$(mktemp -d)
             dpkg-deb -x "$deb" "$scratch"
@@ -107,18 +116,18 @@ jobs:
             done < <(find "$scratch" -type f -path '*/PreferenceLoader/Preferences/*')
 
             test "$(dpkg-deb -f "$deb" Architecture)" = '${{ matrix.package_arch }}'
-            test "$(dpkg-deb -f "$deb" Name)" = '屏蔽快捷指令通知'
+            test "$(dpkg-deb -f "$deb" Name)" = '芒果禁用快捷指令通知'
             test "$(dpkg-deb -f "$deb" Author)" = 'Mango'
             version=$(dpkg-deb -f "$deb" Version)
             test "$version" = "$(sed -n 's/^Version: //p' control)"
             python3 -c 'import sys,pathlib; b=pathlib.Path(sys.argv[1]).read_bytes(); v=sys.argv[2]; assert any(v.encode(e) in b for e in ("utf-8","utf-16-le","utf-16-be")), "Header version missing in compiled bundle"' "$pref" "$version"
             root_plist=$(find "$scratch" -path '*/MangoSilentShortcutsPrefs.bundle/Root.plist' -print -quit)
             test "$(python3 -c 'import plistlib,sys; print(next(x["label"] for x in plistlib.load(open(sys.argv[1],"rb"))["items"] if x.get("label","").startswith("当前版本：")))' "$root_plist")" = "当前版本：$version"
-            cp "$deb" "output/禁用快捷指令通知_${version}_${{ matrix.scheme }}.deb"
+            cp "$deb" "output/芒果禁用快捷指令通知_${version}_${{ matrix.scheme }}.deb"
           done
       - name: Upload DEB
         uses: actions/upload-artifact@v4
         with:
-          name: 禁用快捷指令通知-${{ matrix.scheme }}
+          name: 芒果禁用快捷指令通知-${{ matrix.scheme }}
           path: output/*.deb
           if-no-files-found: error

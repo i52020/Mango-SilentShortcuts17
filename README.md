@@ -1,6 +1,6 @@
-# Mango · 屏蔽快捷指令通知
+# 芒果禁用快捷指令通知
 
-0.1.0beta6
+0.1.0beta8
 
 - 目标系统 iOS 16.0–27.0.2，前提是有可用的 Rootless / RootHide 插件注入环境。
 - iOS 17.0：Beta1 基础功能由用户实机测试通过；新版设置待测试。
@@ -15,3 +15,6 @@ Beta6：精简软件包简介，保留 Beta5 的功能、系统范围限制及�
 
 ### 0.1.0beta7
 New installation receipt notice: postinst writes a package-specific, unique receipt on configure (including reinstall/upgrade/downgrade with supported package), and SpringBoard snapshots it at injection. On confirmed unlocked home screen, display a compact pink glass card with app icon, package version, QQ group link when resource is available, and 3-second manual/automatic close. Consume receipt once; postrm removes on uninstall. Two Mango tweaks coordinate through a process-wide associated-object queue. No forced respring, network requests or notification hooks changed. Rootless and RootHide package script verification is included; actual installation/unlock/UI compatibility needs device testing.
+
+### 0.1.0beta8
+统一软件包名称、设置入口、设置顶部卡片、安装弹窗和 CI 安装包名为「芒果禁用快捷指令通知」。保留原包标识、设置域、图标、通知拦截逻辑和安装后首次注销三秒提示。CI 改为与芒果自动滑动已成功构建的 iOS 16.5 SDK 工具链一致，并显式链接 QuartzCore；上一轮失败未返回可用日志，不能确认具体原因。仍需真机验证。
