@@ -35,6 +35,7 @@ static UIVisualEffectView *MInstallCard;
 static UIButton *MInstallCloseButton;
 static NSTimer *MInstallTimer;
 static double MInstallUntil;
+static const NSTimeInterval MInstallDuration = 6.6;
 static id MInstallToken;
 static const void *MInstallQueueKey(void) {
     // The selector is interned process-wide; both plugins share one queue,
@@ -201,7 +202,7 @@ static void MInstallLayout(UIWindow *w) {
     CGRect safe = UIEdgeInsetsInsetRect(w.bounds, w.safeAreaInsets);
     CGFloat width = MIN(342, safe.size.width - 28);
     CGFloat height = 190;
-    MInstallCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2, CGRectGetMinY(safe) + 18, width, height);
+    MInstallCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2, MAX(CGRectGetMinY(safe), CGRectGetMaxY(safe) - height - 18), width, height);
 }
 static void MInstallShow(UIWindow *w) {
     UIApplication *app = UIApplication.sharedApplication;
@@ -245,7 +246,7 @@ static void MInstallShow(UIWindow *w) {
         UILabel *brand = MInstallLabel(@"M A N G O   ·   感谢使用", 11, UIFontWeightMedium, accent);
         UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
         MInstallCloseButton = close;
-        [close setTitle:@"关闭（3s）" forState:UIControlStateNormal];
+        [close setTitle:@"关闭（6.6s）" forState:UIControlStateNormal];
         [close setTitleColor:[UIColor colorWithRed:.29 green:.13 blue:.25 alpha:1] forState:UIControlStateNormal];
         close.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightSemibold];
         close.backgroundColor = [UIColor colorWithRed:1 green:.70 blue:.84 alpha:1];
@@ -296,8 +297,8 @@ static void MInstallShow(UIWindow *w) {
         overlay.hidden = NO;
         [host.view layoutIfNeeded];
         MInstallLayout(overlay);
-        MInstallUntil = NSProcessInfo.processInfo.systemUptime + 3.0;
-        if (MInstallSaveSeen()) MInstallStatus(@"弹窗已显示：3秒自动关闭");
+        MInstallUntil = NSProcessInfo.processInfo.systemUptime + MInstallDuration;
+        if (MInstallSaveSeen()) MInstallStatus(@"弹窗已显示：6.6秒自动关闭");
         else MInstallStatus(@"弹窗已显示，但保存已读记录失败");
     } @catch (NSException *exception) {
         MInstallStatus([NSString stringWithFormat:@"弹窗创建异常：%@", exception.name]);
@@ -316,7 +317,7 @@ static void MInstallPoll(void) {
         double remaining = MInstallUntil - NSProcessInfo.processInfo.systemUptime;
         if (!w || !MInstallWindow || (w.windowScene && w.windowScene != MInstallWindow.windowScene) || remaining <= 0) { MInstallFinish(); return; }
         MInstallLayout(MInstallWindow);
-        [MInstallCloseButton setTitle:[NSString stringWithFormat:@"关闭（%lds）", (long)ceil(remaining)] forState:UIControlStateNormal];
+        [MInstallCloseButton setTitle:[NSString stringWithFormat:@"关闭（%.1fs）", MIN(MInstallDuration, ceil(remaining * 10.0) / 10.0)] forState:UIControlStateNormal];
         return;
     }
     if (w && !objc_getAssociatedObject(UIApplication.sharedApplication, MInstallQueueKey())) MInstallShow(w);
@@ -329,7 +330,7 @@ static void MangoInstallNoticeStart(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (MInstallTimer) return;
         MInstallAttempts = 0;
-        MInstallTimer = [NSTimer timerWithTimeInterval:.20 repeats:YES block:^(NSTimer *timer){ MInstallPoll(); }];
+        MInstallTimer = [NSTimer timerWithTimeInterval:.10 repeats:YES block:^(NSTimer *timer){ MInstallPoll(); }];
         [[NSRunLoop mainRunLoop] addTimer:MInstallTimer forMode:NSRunLoopCommonModes];
         MInstallPoll();
     });

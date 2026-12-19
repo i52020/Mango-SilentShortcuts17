@@ -9,7 +9,7 @@ fi
 [ -d "$dir" ] || exit 0
 path="$dir/com.silentshortcuts17.tweak.install-receipt"
 tmp=$(mktemp "$path.tmp.XXXXXX") || exit 0
-if printf '%s\n%s\n' '0.1.0beta9' "$(date +%s)-$$-${tmp##*/}" > "$tmp" &&
+if printf '%s\n%s\n' '0.1.0beta10' "$(date +%s)-$$-${tmp##*/}" > "$tmp" &&
    chown 501:501 "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$path"; then
     :
 else

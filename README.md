@@ -21,3 +21,6 @@ New installation receipt notice: postinst writes a package-specific, unique rece
 
 ### 0.1.0beta9
 修复用户报告两个插件安装注销后不弹窗。安装凭据不再是启动提示的唯一条件；使用版本、安装资源 inode/创建时间及可选 postinst 凭据组成安装标识，延迟到 SpringBoard 主线程读取，用 SpringBoard 私有设置保存已读状态，避免因删除凭据失败而立即销毁卡片。增加桌面窗口兼容探测及非 key、触摸穿透专用窗口；仍需确认解锁，不改原功能。诊断文件 /var/mobile/Library/Preferences/com.silentshortcuts17.tweak.install-status.txt。真实根因仍需真机日志确认。
+
+### 0.1.0beta10
+将安装提示移至屏幕底部安全区域上方18pt，倒计时改为6.6秒并以一位小数显示；沿用已验证能显示的安装提示方案，保留手动关闭、QQ入口、双插件顺序显示和安装去重逻辑。实际底部布局及计时仍需真机确认。
