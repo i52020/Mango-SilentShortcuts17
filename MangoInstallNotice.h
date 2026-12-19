@@ -5,8 +5,32 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <dlfcn.h>
+#import <sys/stat.h>
 static NSString *const MInstallReceiptPath = @"/var/mobile/Library/Preferences/" MANGO_INSTALL_ID @".install-receipt";
-static NSData *MInstallReceipt;
+static NSDictionary *MInstallIdentity;
+static NSString *const MInstallSeenKey = MANGO_INSTALL_ID @".install-seen.v2";
+static NSString *const MInstallStatusPath = @"/var/mobile/Library/Preferences/" MANGO_INSTALL_ID @".install-status.txt";
+static UIWindow *MInstallWindow;
+static NSUInteger MInstallAttempts;
+static NSString *MInstallLastStatus;
+@interface MangoSilentInstallWindow : UIWindow
+@property(nonatomic,weak) UIView *installControl;
+@end
+@implementation MangoSilentInstallWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)event {
+    UIView *control = self.installControl;
+    if (!control || control.hidden || control.alpha < .01) return nil;
+    CGPoint point = [self convertPoint:p toView:control];
+    return [control pointInside:point withEvent:event] ? [control hitTest:point withEvent:event] : nil;
+}
+@end
+static void MInstallStatus(NSString *message) {
+    if ([message isEqualToString:MInstallLastStatus]) return;
+    MInstallLastStatus = [message copy];
+    NSLog(@"[MangoInstall %@] %@", MANGO_INSTALL_ID, message);
+    [message writeToFile:MInstallStatusPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
 static UIVisualEffectView *MInstallCard;
 static UIButton *MInstallCloseButton;
 static NSTimer *MInstallTimer;
@@ -17,9 +41,15 @@ static const void *MInstallQueueKey(void) {
     // while all actual implementation symbols remain local to their dylib.
     return (const void *)sel_registerName("mangoInstallCardQueue_v1");
 }
+static NSMethodSignature *MInstallSignature(id object, SEL sel) {
+    if (!object || ![object respondsToSelector:sel]) return nil;
+    Method method = class_getInstanceMethod(object_getClass(object), sel);
+    const char *type = method ? method_getTypeEncoding(method) : NULL;
+    return type ? [NSMethodSignature signatureWithObjCTypes:type] : [object methodSignatureForSelector:sel];
+}
 static BOOL MInstallBool(id object, NSString *name, BOOL *result) {
     SEL sel = NSSelectorFromString(name);
-    NSMethodSignature *sig = [object methodSignatureForSelector:sel];
+    NSMethodSignature *sig = MInstallSignature(object, sel);
     if (!sig || sig.numberOfArguments != 2 ||
         (sig.methodReturnType[0] != 'B' && sig.methodReturnType[0] != 'c')) return NO;
     *result = ((BOOL (*)(id, SEL))objc_msgSend)(object, sel);
@@ -27,45 +57,79 @@ static BOOL MInstallBool(id object, NSString *name, BOOL *result) {
 }
 static id MInstallObject(id object, NSString *name) {
     SEL sel = NSSelectorFromString(name);
-    NSMethodSignature *sig = [object methodSignatureForSelector:sel];
+    NSMethodSignature *sig = MInstallSignature(object, sel);
     if (!sig || sig.numberOfArguments != 2 || sig.methodReturnType[0] != '@') return nil;
     return ((id (*)(id, SEL))objc_msgSend)(object, sel);
+}
+static BOOL MInstallVisibleHome(UIView *root) {
+    if (!root) return NO;
+    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:root];
+    NSUInteger scanned = 0;
+    while (queue.count && scanned++ < 1500) {
+        UIView *v = queue.lastObject; [queue removeLastObject];
+        if (v.hidden || v.alpha < .01 || !v.window) continue;
+        NSString *name = NSStringFromClass(v.class);
+        if (([name isEqualToString:@"SBHomeScreenView"] || [name isEqualToString:@"SBRootFolderView"] ||
+             [name isEqualToString:@"SBIconListView"]) && CGRectIntersectsRect([v convertRect:v.bounds toView:v.window], v.window.bounds)) return YES;
+        [queue addObjectsFromArray:v.subviews];
+    }
+    return NO;
 }
 static UIWindow *MInstallHomeWindow(void) {
     @try {
         UIApplication *app = UIApplication.sharedApplication;
         BOOL locked = YES;
         id lock = MInstallObject(NSClassFromString(@"SBLockScreenManager"), @"sharedInstance");
-        if (!MInstallBool(lock, @"isUILocked", &locked) || locked) return nil;
+        if (!MInstallBool(lock, @"isUILocked", &locked) || locked) {
+            MInstallStatus(@"等待解锁：锁屏或锁屏状态不可读"); return nil;
+        }
         SEL frontSel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
-        NSMethodSignature *sig = [app methodSignatureForSelector:frontSel];
-        if (!sig || sig.numberOfArguments != 2 || sig.methodReturnType[0] != '@' ||
-            MInstallObject(app, @"_accessibilityFrontMostApplication")) return nil;
+        NSMethodSignature *sig = MInstallSignature(app, frontSel);
+        BOOL frontKnown = sig && sig.numberOfArguments == 2 && sig.methodReturnType[0] == '@';
+        if (frontKnown && MInstallObject(app, @"_accessibilityFrontMostApplication")) {
+            MInstallStatus(@"等待返回桌面"); return nil;
+        }
         id icons = MInstallObject(NSClassFromString(@"SBIconController"), @"sharedInstance");
         BOOL home = NO;
-        if (!MInstallBool(icons, @"isShowingHomescreen", &home) || !home) return nil;
+        BOOL homeKnown = MInstallBool(icons, @"isShowingHomescreen", &home);
         id switcher = MInstallObject(NSClassFromString(@"SBMainSwitcherController"), @"sharedInstance");
         BOOL switching = NO;
         if (MInstallBool(switcher, @"isVisible", &switching) && switching) return nil;
-        UIWindow *fallback = nil;
+        NSMutableArray<UIWindow *> *windows = [NSMutableArray array];
         for (UIScene *scene in app.connectedScenes) {
             if (![scene isKindOfClass:UIWindowScene.class] ||
-                scene.activationState != UISceneActivationStateForegroundActive) continue;
-            for (UIWindow *w in ((UIWindowScene *)scene).windows) {
-                if (w.hidden || w.alpha < .01 || w.windowLevel != UIWindowLevelNormal ||
-                    !w.rootViewController || w.bounds.size.width < 240) continue;
-                if (w.rootViewController.presentedViewController) continue;
+                (scene.activationState != UISceneActivationStateForegroundActive &&
+                 scene.activationState != UISceneActivationStateForegroundInactive)) continue;
+            [windows addObjectsFromArray:((UIWindowScene *)scene).windows];
+        }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        for (UIWindow *w in app.windows) if (![windows containsObject:w]) [windows addObject:w];
+#pragma clang diagnostic pop
+        UIWindow *fallback = nil;
+        for (UIWindow *w in windows) {
+            if (w == MInstallWindow || w.hidden || w.alpha < .01 || w.windowLevel != UIWindowLevelNormal ||
+                !w.rootViewController || w.bounds.size.width < 240) continue;
+            if (w.rootViewController.presentedViewController) continue;
+            if (w.windowScene && w.windowScene.activationState == UISceneActivationStateBackground) continue;
+            BOOL visibleHome = MInstallVisibleHome(w);
+            if (visibleHome) return w;
+            if ((homeKnown && home) || (frontKnown && !homeKnown)) {
                 if (w.isKeyWindow) return w;
                 if (!fallback) fallback = w;
             }
         }
+        if (!fallback) MInstallStatus(@"已解锁，等待可见桌面窗口");
         return fallback;
-    } @catch (NSException *exception) { return nil; }
+    } @catch (NSException *exception) {
+        MInstallStatus([NSString stringWithFormat:@"桌面检查异常：%@", exception.name]); return nil;
+    }
 }
 static NSString *MInstallResource(NSString *file) {
     Dl_info info = {0};
     if (!dladdr((const void *)&MInstallResource, &info) || !info.dli_fname) return nil;
     NSString *path = [NSString stringWithUTF8String:info.dli_fname];
+    if (![path isAbsolutePath]) return nil;
     for (NSString *marker in @[@"/Library/MobileSubstrate/DynamicLibraries/", @"/usr/lib/TweakInject/", @"/Library/TweakInject/"]) {
         NSRange r = [path rangeOfString:marker];
         if (r.location != NSNotFound) {
@@ -76,6 +140,47 @@ static NSString *MInstallResource(NSString *file) {
     }
     return nil;
 }
+static NSDictionary *MInstallReadIdentity(void) {
+    NSString *resource = MInstallResource(@"Info.plist");
+    struct stat st = {0};
+    NSString *fingerprint = nil;
+    if (resource.length && stat(resource.fileSystemRepresentation, &st) == 0) {
+        fingerprint = [NSString stringWithFormat:@"resource:%llu:%lld:%ld", (unsigned long long)st.st_ino,
+                       (long long)st.st_birthtimespec.tv_sec, st.st_birthtimespec.tv_nsec];
+    } else {
+        Dl_info info = {0};
+        if (dladdr((const void *)&MInstallReadIdentity, &info) && info.dli_fname && stat(info.dli_fname, &st) == 0)
+            fingerprint = [NSString stringWithFormat:@"dylib:%llu:%lld:%ld", (unsigned long long)st.st_ino,
+                           (long long)st.st_birthtimespec.tv_sec, st.st_birthtimespec.tv_nsec];
+    }
+    NSData *data = [NSData dataWithContentsOfFile:MInstallReceiptPath];
+    NSString *receipt = data.length && data.length <= 512 ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+    if (![receipt hasPrefix:MANGO_INSTALL_VERSION @"\n"]) receipt = nil;
+    // Package identity is independent of whether postinst or receipt deletion works.
+    // Prefer birth time + inode of a non-executable packaged file, not mtime/ctime
+    // (which may change during signing, reboot or package manager operations).
+    return @{@"version":MANGO_INSTALL_VERSION, @"file":fingerprint?:@"", @"receipt":receipt?:@""};
+}
+static NSDictionary *MInstallReadSeen(void) {
+    id seen = [NSUserDefaults.standardUserDefaults objectForKey:MInstallSeenKey];
+    return [seen isKindOfClass:NSDictionary.class] ? seen : nil;
+}
+static BOOL MInstallAlreadyShown(NSDictionary *identity) {
+    NSDictionary *seen = MInstallReadSeen();
+    if (![seen[@"version"] isEqual:identity[@"version"]]) return NO;
+    NSString *a = identity[@"file"], *b = seen[@"file"];
+    NSString *r = identity[@"receipt"], *old = seen[@"receipt"];
+    if (a.length && b.length && ![a isEqual:b]) return NO;
+    if (r.length && old.length && ![r isEqual:old]) return NO;
+    return YES;
+}
+static BOOL MInstallSaveSeen(void) {
+    // SpringBoard's own preferences are writable without deleting root-owned
+    // receipts. Do not consume the pending state until the card is attached.
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:MInstallIdentity forKey:MInstallSeenKey];
+    return [defaults synchronize];
+}
 static UILabel *MInstallLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color) {
     UILabel *label = [UILabel new];
     label.text = text; label.font = [UIFont systemFontOfSize:size weight:weight];
@@ -85,11 +190,12 @@ static UILabel *MInstallLabel(NSString *text, CGFloat size, UIFontWeight weight,
 }
 static void MInstallFinish(void) {
     [MInstallCard removeFromSuperview]; MInstallCard = nil; MInstallCloseButton = nil;
+    MInstallWindow.hidden = YES; MInstallWindow.rootViewController = nil; MInstallWindow = nil;
     [MInstallTimer invalidate]; MInstallTimer = nil;
     UIApplication *app = UIApplication.sharedApplication;
     if (MInstallToken && objc_getAssociatedObject(app, MInstallQueueKey()) == MInstallToken)
         objc_setAssociatedObject(app, MInstallQueueKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    MInstallToken = nil; MInstallReceipt = nil; MInstallUntil = 0;
+    MInstallToken = nil; MInstallIdentity = nil; MInstallUntil = 0;
 }
 static void MInstallLayout(UIWindow *w) {
     CGRect safe = UIEdgeInsetsInsetRect(w.bounds, w.safeAreaInsets);
@@ -100,10 +206,10 @@ static void MInstallLayout(UIWindow *w) {
 static void MInstallShow(UIWindow *w) {
     UIApplication *app = UIApplication.sharedApplication;
     if (objc_getAssociatedObject(app, MInstallQueueKey())) return;
-    // Only consume the exact receipt observed in this SpringBoard process at
-    // startup. An install performed later must remain pending for next respring.
-    NSData *current = [NSData dataWithContentsOfFile:MInstallReceiptPath];
-    if (![current isEqualToData:MInstallReceipt]) { MInstallFinish(); return; }
+    // Don't show an install that occurred after this process took its snapshot.
+    if (![MInstallReadIdentity() isEqualToDictionary:MInstallIdentity]) {
+        MInstallStatus(@"安装记录已变化，等待下次注销"); MInstallFinish(); return;
+    }
     MInstallToken = [NSObject new];
     objc_setAssociatedObject(app, MInstallQueueKey(), MInstallToken, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     @try {
@@ -176,42 +282,55 @@ static void MInstallShow(UIWindow *w) {
             [stack.trailingAnchor constraintEqualToAnchor:card.contentView.trailingAnchor constant:-16],
             [stack.centerYAnchor constraintEqualToAnchor:card.contentView.centerYAnchor]
         ]];
-        MInstallLayout(w);
-        [w addSubview:card]; [w bringSubviewToFront:card];
-        if (![NSFileManager.defaultManager removeItemAtPath:MInstallReceiptPath error:nil]) {
-            // Do not leave a persistent UI or replay every respring if receipt
-            // consumption is not permitted. Fail closed and log.
-            NSLog(@"[MangoInstall] receipt removal failed");
-            MInstallFinish(); return;
-        }
+        // Non-key, touch-through overlay above SpringBoard's normal window.
+        // No private presentation methods, no full-screen touch interception.
+        MangoSilentInstallWindow *overlay = w.windowScene ? [[MangoSilentInstallWindow alloc] initWithWindowScene:w.windowScene] : [[MangoSilentInstallWindow alloc] initWithFrame:w.bounds];
+        overlay.frame = w.bounds; overlay.backgroundColor = UIColor.clearColor;
+        overlay.windowLevel = UIWindowLevelAlert + 2;
+        UIViewController *host = [UIViewController new];
+        host.view.backgroundColor = UIColor.clearColor;
+        overlay.rootViewController = host;
+        MInstallWindow = overlay;
+        overlay.installControl = card;
+        [host.view addSubview:card];
+        overlay.hidden = NO;
+        [host.view layoutIfNeeded];
+        MInstallLayout(overlay);
         MInstallUntil = NSProcessInfo.processInfo.systemUptime + 3.0;
+        if (MInstallSaveSeen()) MInstallStatus(@"弹窗已显示：3秒自动关闭");
+        else MInstallStatus(@"弹窗已显示，但保存已读记录失败");
     } @catch (NSException *exception) {
-        NSLog(@"[MangoInstall] unable to present card: %@", exception.name);
+        MInstallStatus([NSString stringWithFormat:@"弹窗创建异常：%@", exception.name]);
         MInstallFinish();
     }
 }
 static void MInstallPoll(void) {
-    if (!MInstallReceipt) { MInstallFinish(); return; }
+    if (!MInstallIdentity) {
+        // Deferred startup read accommodates files unavailable at dylib injection.
+        MInstallIdentity = MInstallReadIdentity();
+        if (MInstallAlreadyShown(MInstallIdentity)) { MInstallStatus(@"本次安装已提示"); MInstallFinish(); return; }
+        MInstallStatus([MInstallIdentity[@"receipt"] length] ? @"检测到安装凭据，等待解锁" : @"安装凭据缺失，使用版本及安装文件标识，等待解锁");
+    }
     UIWindow *w = MInstallHomeWindow();
     if (MInstallCard) {
         double remaining = MInstallUntil - NSProcessInfo.processInfo.systemUptime;
-        if (!w || w != MInstallCard.window || remaining <= 0) { MInstallFinish(); return; }
-        MInstallLayout(w);
+        if (!w || !MInstallWindow || (w.windowScene && w.windowScene != MInstallWindow.windowScene) || remaining <= 0) { MInstallFinish(); return; }
+        MInstallLayout(MInstallWindow);
         [MInstallCloseButton setTitle:[NSString stringWithFormat:@"关闭（%lds）", (long)ceil(remaining)] forState:UIControlStateNormal];
         return;
     }
     if (w && !objc_getAssociatedObject(UIApplication.sharedApplication, MInstallQueueKey())) MInstallShow(w);
+    else if (++MInstallAttempts >= 9000) { MInstallStatus(@"等待桌面超时，保留待提示状态"); MInstallFinish(); }
 }
 static void MangoInstallNoticeStart(void) {
     if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
-    // Snapshot only at injection, before the later unlock polling.
-    NSData *receipt = [NSData dataWithContentsOfFile:MInstallReceiptPath];
-    if (!receipt.length || receipt.length > 512) return;
-    NSString *value = [[NSString alloc] initWithData:receipt encoding:NSUTF8StringEncoding];
-    if (![value hasPrefix:MANGO_INSTALL_VERSION @"\n"]) return;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        MInstallReceipt = receipt;
+    // Always start the deferred check, even if postinst failed to write its
+    // receipt or the path is unavailable at injection. Never run in other apps.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (MInstallTimer) return;
+        MInstallAttempts = 0;
         MInstallTimer = [NSTimer timerWithTimeInterval:.20 repeats:YES block:^(NSTimer *timer){ MInstallPoll(); }];
         [[NSRunLoop mainRunLoop] addTimer:MInstallTimer forMode:NSRunLoopCommonModes];
+        MInstallPoll();
     });
 }

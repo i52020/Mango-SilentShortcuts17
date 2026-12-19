@@ -112,7 +112,7 @@ static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
     title.minimumScaleFactor = 0.75;
     title.numberOfLines = 1;
     UILabel *tagline = MangoLabel(@"静默运行，保留每一份便捷。", [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor);
-    UILabel *version = MangoLabel(@"iOS 16–27.0.2  ·  0.1.0beta8", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
+    UILabel *version = MangoLabel(@"iOS 16–27.0.2  ·  0.1.0beta9", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
     NSString *imagePath = [[NSBundle bundleForClass:self.class] pathForResource:@"MangoIcon" ofType:@"jpg"];
     UIImage *image = imagePath ? [UIImage imageWithContentsOfFile:imagePath] : nil;
     UIImageView *icon = [[UIImageView alloc] initWithImage:image];

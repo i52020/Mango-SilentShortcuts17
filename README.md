@@ -18,3 +18,6 @@ New installation receipt notice: postinst writes a package-specific, unique rece
 
 ### 0.1.0beta8
 统一软件包名称、设置入口、设置顶部卡片、安装弹窗和 CI 安装包名为「芒果禁用快捷指令通知」。保留原包标识、设置域、图标、通知拦截逻辑和安装后首次注销三秒提示。CI 改为与芒果自动滑动已成功构建的 iOS 16.5 SDK 工具链一致，并显式链接 QuartzCore；上一轮失败未返回可用日志，不能确认具体原因。仍需真机验证。
+
+### 0.1.0beta9
+修复用户报告两个插件安装注销后不弹窗。安装凭据不再是启动提示的唯一条件；使用版本、安装资源 inode/创建时间及可选 postinst 凭据组成安装标识，延迟到 SpringBoard 主线程读取，用 SpringBoard 私有设置保存已读状态，避免因删除凭据失败而立即销毁卡片。增加桌面窗口兼容探测及非 key、触摸穿透专用窗口；仍需确认解锁，不改原功能。诊断文件 /var/mobile/Library/Preferences/com.silentshortcuts17.tweak.install-status.txt。真实根因仍需真机日志确认。
