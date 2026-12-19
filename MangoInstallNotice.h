@@ -33,9 +33,11 @@ static void MInstallStatus(NSString *message) {
 }
 static UIVisualEffectView *MInstallCard;
 static UIButton *MInstallCloseButton;
+static UILabel *MInstallCloseLabel;
+static NSInteger MInstallLastSecond = -1;
 static NSTimer *MInstallTimer;
 static double MInstallUntil;
-static const NSTimeInterval MInstallDuration = 6.6;
+static const NSTimeInterval MInstallDuration = 7.0;
 static id MInstallToken;
 static const void *MInstallQueueKey(void) {
     // The selector is interned process-wide; both plugins share one queue,
@@ -191,6 +193,7 @@ static UILabel *MInstallLabel(NSString *text, CGFloat size, UIFontWeight weight,
 }
 static void MInstallFinish(void) {
     [MInstallCard removeFromSuperview]; MInstallCard = nil; MInstallCloseButton = nil;
+    MInstallCloseLabel = nil; MInstallLastSecond = -1;
     MInstallWindow.hidden = YES; MInstallWindow.rootViewController = nil; MInstallWindow = nil;
     [MInstallTimer invalidate]; MInstallTimer = nil;
     UIApplication *app = UIApplication.sharedApplication;
@@ -198,11 +201,32 @@ static void MInstallFinish(void) {
         objc_setAssociatedObject(app, MInstallQueueKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     MInstallToken = nil; MInstallIdentity = nil; MInstallUntil = 0;
 }
-static void MInstallLayout(UIWindow *w) {
+static CGRect MInstallBottomFrame(UIWindow *w) {
     CGRect safe = UIEdgeInsetsInsetRect(w.bounds, w.safeAreaInsets);
     CGFloat width = MIN(342, safe.size.width - 28);
     CGFloat height = 190;
-    MInstallCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2, MAX(CGRectGetMinY(safe), CGRectGetMaxY(safe) - height - 18), width, height);
+    CGRect frame = CGRectMake(CGRectGetMidX(safe) - width / 2, MAX(CGRectGetMinY(safe), CGRectGetMaxY(safe) - height - 18), width, height);
+    // Convert the host's safe-area placement into scene coordinates. The
+    // notice window itself covers only the card, not the status bar.
+    id<UICoordinateSpace> space = w.windowScene ? w.windowScene.coordinateSpace : w.screen.coordinateSpace;
+    return space ? [w convertRect:frame toCoordinateSpace:space] : frame;
+}
+static void MInstallLayout(UIWindow *host) {
+    if (!host || !MInstallWindow || !MInstallCard) return;
+    CGRect frame = MInstallBottomFrame(host);
+    if (!CGRectEqualToRect(MInstallWindow.frame, frame)) MInstallWindow.frame = frame;
+    CGRect bounds = MInstallWindow.rootViewController.view.bounds;
+    if (!CGRectEqualToRect(MInstallCard.frame, bounds)) MInstallCard.frame = bounds;
+}
+static void MInstallUpdateCountdown(double remaining) {
+    NSInteger second = MAX(1, MIN(7, (NSInteger)ceil(remaining)));
+    if (second == MInstallLastSecond) return;
+    MInstallLastSecond = second;
+    NSString *text = [NSString stringWithFormat:@"关闭（%lds）", (long)second];
+    // Independent label: no UIButton configuration/title updates or state
+    // transitions can erase the countdown's visible text.
+    MInstallCloseLabel.text = text;
+    MInstallCloseButton.accessibilityLabel = text;
 }
 static void MInstallShow(UIWindow *w) {
     UIApplication *app = UIApplication.sharedApplication;
@@ -244,11 +268,23 @@ static void MInstallShow(UIWindow *w) {
         UILabel *message = MInstallLabel(MANGO_INSTALL_MESSAGE, 13, UIFontWeightRegular, [UIColor colorWithRed:.36 green:.21 blue:.35 alpha:1]);
         message.numberOfLines = 2;
         UILabel *brand = MInstallLabel(@"M A N G O   ·   感谢使用", 11, UIFontWeightMedium, accent);
-        UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
         MInstallCloseButton = close;
-        [close setTitle:@"关闭（6.6s）" forState:UIControlStateNormal];
-        [close setTitleColor:[UIColor colorWithRed:.29 green:.13 blue:.25 alpha:1] forState:UIControlStateNormal];
-        close.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightSemibold];
+        UILabel *closeText = MInstallLabel(@"关闭（7s）", 14, UIFontWeightSemibold, [UIColor colorWithRed:.29 green:.13 blue:.25 alpha:1]);
+        closeText.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightSemibold];
+        closeText.userInteractionEnabled = NO;
+        closeText.isAccessibilityElement = NO;
+        closeText.translatesAutoresizingMaskIntoConstraints = NO;
+        [close addSubview:closeText];
+        [NSLayoutConstraint activateConstraints:@[
+            [closeText.leadingAnchor constraintEqualToAnchor:close.leadingAnchor constant:4],
+            [closeText.trailingAnchor constraintEqualToAnchor:close.trailingAnchor constant:-4],
+            [closeText.topAnchor constraintEqualToAnchor:close.topAnchor],
+            [closeText.bottomAnchor constraintEqualToAnchor:close.bottomAnchor]
+        ]];
+        MInstallCloseLabel = closeText;
+        MInstallLastSecond = -1;
+        MInstallUpdateCountdown(MInstallDuration);
         close.backgroundColor = [UIColor colorWithRed:1 green:.70 blue:.84 alpha:1];
         close.layer.cornerRadius = 17; close.layer.cornerCurve = kCACornerCurveContinuous;
         [close addAction:[UIAction actionWithHandler:^(__kindof UIAction *action){ MInstallFinish(); }] forControlEvents:UIControlEventTouchUpInside];
@@ -283,22 +319,25 @@ static void MInstallShow(UIWindow *w) {
             [stack.trailingAnchor constraintEqualToAnchor:card.contentView.trailingAnchor constant:-16],
             [stack.centerYAnchor constraintEqualToAnchor:card.contentView.centerYAnchor]
         ]];
-        // Non-key, touch-through overlay above SpringBoard's normal window.
-        // No private presentation methods, no full-screen touch interception.
-        MangoSilentInstallWindow *overlay = w.windowScene ? [[MangoSilentInstallWindow alloc] initWithWindowScene:w.windowScene] : [[MangoSilentInstallWindow alloc] initWithFrame:w.bounds];
-        overlay.frame = w.bounds; overlay.backgroundColor = UIColor.clearColor;
-        overlay.windowLevel = UIWindowLevelAlert + 2;
+        // Non-key, card-sized window below the status-bar window level.
+        // No full-screen overlay or status-bar appearance modifications.
+        CGRect noticeFrame = MInstallBottomFrame(w);
+        MangoSilentInstallWindow *overlay = w.windowScene ? [[MangoSilentInstallWindow alloc] initWithWindowScene:w.windowScene] : [[MangoSilentInstallWindow alloc] initWithFrame:noticeFrame];
+        overlay.frame = noticeFrame; overlay.backgroundColor = UIColor.clearColor;
+        overlay.windowLevel = UIWindowLevelNormal + 2;
         UIViewController *host = [UIViewController new];
         host.view.backgroundColor = UIColor.clearColor;
         overlay.rootViewController = host;
         MInstallWindow = overlay;
         overlay.installControl = card;
         [host.view addSubview:card];
+        card.frame = host.view.bounds;
+        card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         overlay.hidden = NO;
         [host.view layoutIfNeeded];
-        MInstallLayout(overlay);
+        MInstallLayout(w);
         MInstallUntil = NSProcessInfo.processInfo.systemUptime + MInstallDuration;
-        if (MInstallSaveSeen()) MInstallStatus(@"弹窗已显示：6.6秒自动关闭");
+        if (MInstallSaveSeen()) MInstallStatus(@"弹窗已显示：7秒自动关闭");
         else MInstallStatus(@"弹窗已显示，但保存已读记录失败");
     } @catch (NSException *exception) {
         MInstallStatus([NSString stringWithFormat:@"弹窗创建异常：%@", exception.name]);
@@ -316,8 +355,8 @@ static void MInstallPoll(void) {
     if (MInstallCard) {
         double remaining = MInstallUntil - NSProcessInfo.processInfo.systemUptime;
         if (!w || !MInstallWindow || (w.windowScene && w.windowScene != MInstallWindow.windowScene) || remaining <= 0) { MInstallFinish(); return; }
-        MInstallLayout(MInstallWindow);
-        [MInstallCloseButton setTitle:[NSString stringWithFormat:@"关闭（%.1fs）", MIN(MInstallDuration, ceil(remaining * 10.0) / 10.0)] forState:UIControlStateNormal];
+        MInstallLayout(w);
+        MInstallUpdateCountdown(remaining);
         return;
     }
     if (w && !objc_getAssociatedObject(UIApplication.sharedApplication, MInstallQueueKey())) MInstallShow(w);
@@ -330,7 +369,7 @@ static void MangoInstallNoticeStart(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (MInstallTimer) return;
         MInstallAttempts = 0;
-        MInstallTimer = [NSTimer timerWithTimeInterval:.10 repeats:YES block:^(NSTimer *timer){ MInstallPoll(); }];
+        MInstallTimer = [NSTimer timerWithTimeInterval:.20 repeats:YES block:^(NSTimer *timer){ MInstallPoll(); }];
         [[NSRunLoop mainRunLoop] addTimer:MInstallTimer forMode:NSRunLoopCommonModes];
         MInstallPoll();
     });

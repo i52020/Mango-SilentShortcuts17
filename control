@@ -1,6 +1,6 @@
 Package: com.silentshortcuts17.tweak
 Name: 芒果禁用快捷指令通知
-Version: 0.1.0beta10
+Version: 0.1.0beta11
 Architecture: iphoneos-arm64
 Description: Mango 为大家开发的芒果禁用快捷指令通知，支持 iOS 16.0 及以上系统
 Maintainer: Mango

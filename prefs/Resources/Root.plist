@@ -8,6 +8,6 @@
 <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>添加 Mango 微信</string><key>action</key><string>showWeChat:</string></dict>
 <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>关于插件</string><key>footerText</key><string>仅 iOS 17.0 早期版本已实机测试；其他系统为实验性兼容。iOS 18 及以上仅尝试屏蔽普通通知，灵动岛功能暂不启用。&#10;独立运行 · 免费使用 · 无需联网授权</string></dict>
 <dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>开发作者：Mango</string></dict>
-<dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>当前版本：0.1.0beta10</string></dict>
+<dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>当前版本：0.1.0beta11</string></dict>
 <dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>目标系统：iOS 16.0–27.0.2</string></dict>
 </array></dict></plist>

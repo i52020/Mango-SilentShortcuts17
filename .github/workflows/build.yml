@@ -1,4 +1,4 @@
-name: 芒果禁用快捷指令通知 0.1.0beta10 编译
+name: 芒果禁用快捷指令通知 0.1.0beta11 编译
 on:
   workflow_dispatch:
   push:
@@ -87,7 +87,7 @@ jobs:
             test -x "$scripts/postrm"
             sh -n "$scripts/postinst"
             sh -n "$scripts/postrm"
-            grep -F '0.1.0beta10' "$scripts/postinst"
+            grep -F '0.1.0beta11' "$scripts/postinst"
             dpkg-deb -c "$deb"
             scratch=$(mktemp -d)
             dpkg-deb -x "$deb" "$scratch"
