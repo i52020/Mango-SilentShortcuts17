@@ -112,7 +112,7 @@ static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
     title.minimumScaleFactor = 0.75;
     title.numberOfLines = 1;
     UILabel *tagline = MangoLabel(@"静默运行，保留每一份便捷。", [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], UIColor.secondaryLabelColor);
-    UILabel *version = MangoLabel(@"iOS 16–27.0.2  ·  0.1.0beta11", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
+    UILabel *version = MangoLabel(@"iOS 16–27.0.2  ·  0.1.0beta12", [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium], MangoAccent());
     NSString *imagePath = [[NSBundle bundleForClass:self.class] pathForResource:@"MangoIcon" ofType:@"jpg"];
     UIImage *image = imagePath ? [UIImage imageWithContentsOfFile:imagePath] : nil;
     UIImageView *icon = [[UIImageView alloc] initWithImage:image];
@@ -158,7 +158,7 @@ static UILabel *MangoLabel(NSString *text, UIFont *font, UIColor *color) {
 }
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
-    if (![key isEqualToString:@"Enabled"]) return;
+    if (![key isEqualToString:@"Enabled"] && ![key isEqualToString:@"ExperimentalIslandLayout"]) return;
     NSMutableDictionary *p = [[NSDictionary dictionaryWithContentsOfFile:kSettingsPath] mutableCopy] ?: [NSMutableDictionary dictionary];
     p[key] = @([value boolValue]);
     if ([p writeToFile:kSettingsPath atomically:YES]) {

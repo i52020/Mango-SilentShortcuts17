@@ -27,3 +27,6 @@ New installation receipt notice: postinst writes a package-specific, unique rece
 
 ### 0.1.0beta11
 修复关闭按钮文字偶发空白：使用独立 UILabel、整数倒计时 7→1 秒，单秒刷新文字。安装卡片窗口改为底部卡片尺寸、UIWindowLevelNormal+2，保持非 key、不覆盖状态栏，不调用状态栏隐藏或外观接口。现有快捷指令通知及灵动岛拦截保持不变；灵动岛私有布局 hook 仅匹配快捷指令元素，但不能仅凭源码排除其与其他插件的间接冲突。状态栏闪烁根因待真机隔离测试。
+
+### 0.1.0beta12
+用户确认状态栏时间、信号、电池偶发消失早于安装弹窗，故提供默认兼容性隔离版本。普通通知拦截保持原样；全新 ExperimentalIslandLayout 选项默认 false，旧 MuteIsland 不迁移。在默认模式下不加载 SystemApertureUI，不注册 minimumSupportedLayoutMode、registerElement: hooks，不调用 setPreferredLayoutMode:reason:，也不安装岛诊断 hooks。旧版灵动岛屏蔽仅在 iOS16/17 主动开启实验开关并注销后恢复，未证明安全或修复。保留7秒底部安装弹窗及设置总开关；使用默认模式观察状态栏，若仍闪烁再禁用整个插件注入并注销以隔离普通通知路径，不能仅凭源码认定故障根因。

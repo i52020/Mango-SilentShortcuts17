@@ -10,7 +10,7 @@
 #import <notify.h>
 
 #define MANGO_INSTALL_TITLE @"芒果禁用快捷指令通知"
-#define MANGO_INSTALL_VERSION @"0.1.0beta11"
+#define MANGO_INSTALL_VERSION @"0.1.0beta12"
 #define MANGO_INSTALL_ID @"com.silentshortcuts17.tweak"
 #define MANGO_INSTALL_BUNDLE @"MangoSilentShortcutsPrefs"
 #define MANGO_INSTALL_ICON @"MangoIcon.jpg"
@@ -26,9 +26,9 @@ static void ReloadMasterSwitch(void) {
 }
 static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
 
-// SilentShortcuts17 0.1.0beta11 — experimental, SpringBoard only.
+// SilentShortcuts17 0.1.0beta12 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
-static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
+static BOOL muteNotifications = YES, muteIsland = NO, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;
 static id (*overriderForElement)(id);
 static IMP origPost, origPublish, origRegisterVC, origRegisterController, origMinimum;
@@ -181,7 +181,10 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
         notify_register_dispatch("com.silentshortcuts17.tweak/preferences.changed", &preferencesToken, dispatch_get_main_queue(), ^(int token) { (void)token; ReloadMasterSwitch(); });
         NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:kSettingsPath];
         if (p[@"MuteNotifications"]) muteNotifications = [p[@"MuteNotifications"] boolValue];
-        if (p[@"MuteIsland"]) muteIsland = [p[@"MuteIsland"] boolValue];
+        // Fresh opt-in key: old MuteIsland values must not silently re-enable
+        // the private layout path during the status-bar isolation test.
+        muteIsland = [p[@"ExperimentalIslandLayout"] isKindOfClass:NSNumber.class] &&
+                     [p[@"ExperimentalIslandLayout"] boolValue];
         if (p[@"Diagnostic"]) diagnostic = [p[@"Diagnostic"] boolValue];
         if ([p[@"ExtraElementIDs"] isKindOfClass:NSArray.class]) extraElementIDs = [p[@"ExtraElementIDs"] copy];
         if (muteNotifications) {
@@ -193,7 +196,12 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
             NSLog(@"[SilentShortcuts17] newer OS: notification hooks only; island layout not validated");
             return;
         }
-        if (!muteIsland && !diagnostic) return;
+        // Compatibility mode: do not even load SystemApertureUI or install
+        // any of its hooks, including diagnostic registration hooks.
+        if (!muteIsland) {
+            NSLog(@"[SilentShortcuts17] compatibility mode: notification hooks only; no island layout hooks");
+            return;
+        }
         void *handle = dlopen("/System/Library/PrivateFrameworks/SystemApertureUI.framework/SystemApertureUI", RTLD_LAZY);
         if (handle) overriderForElement = (id (*)(id))dlsym(handle, "SAUILayoutSpecifyingOverriderForElement");
         Class cls = NSClassFromString(@"SAUILayoutSpecifyingOverrider");
@@ -201,7 +209,9 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
             !Install(@"SAUILayoutSpecifyingOverrider", @"minimumSupportedLayoutMode", "q", "", (IMP)HookMinimum, &origMinimum)) {
             muteIsland = NO;
             NSLog(@"[SilentShortcuts17] island hiding disabled: unsupported private API");
+            return;
         }
+        NSLog(@"[SilentShortcuts17] experimental legacy island layout explicitly enabled; respring required to disable");
         Install(@"SBSystemApertureViewController", @"registerElement:", "@", "@", (IMP)HookRegisterVC, &origRegisterVC);
         Install(@"SBSystemApertureController", @"registerElement:", "@", "@", (IMP)HookRegisterController, &origRegisterController);
     }

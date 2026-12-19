@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>title</key><string>芒果禁用快捷指令通知</string><key>items</key><array>
-<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>静默设置</string><key>footerText</key><string>屏蔽快捷指令运行通知及灵动岛提示，不影响快捷指令执行。开关对后续运行生效；若当前活动未刷新，请注销桌面。</string></dict>
+<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>静默设置</string><key>footerText</key><string>默认仅屏蔽快捷指令普通通知，不修改灵动岛布局或状态栏，不影响快捷指令执行。总开关对后续通知生效。</string></dict>
 <dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>启用插件</string><key>defaults</key><string>com.silentshortcuts17.tweak</string><key>key</key><string>Enabled</string><key>default</key><true/></dict>
+<dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>灵动岛兼容性</string><key>footerText</key><string>默认关闭。仅 iOS 16/17 实验性恢复旧版灵动岛屏蔽，可能与其他灵动岛插件冲突；切换后必须注销桌面。若状态栏时间、信号、电池闪烁，请关闭此项并注销。</string></dict>
+<dict><key>cell</key><string>PSSwitchCell</string><key>label</key><string>灵动岛屏蔽（实验）</string><key>defaults</key><string>com.silentshortcuts17.tweak</string><key>key</key><string>ExperimentalIslandLayout</string><key>default</key><false/></dict>
 <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Mango 社区</string><key>footerText</key><string>推荐优先加入 QQ 群，第一时间获取更新、交流体验和反馈问题。微信为 Mango 个人联系方式。</string></dict>
 <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>加入 QQ 群  ·  推荐</string><key>action</key><string>joinQQ:</string></dict>
 <dict><key>cell</key><string>PSButtonCell</string><key>label</key><string>添加 Mango 微信</string><key>action</key><string>showWeChat:</string></dict>
 <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>关于插件</string><key>footerText</key><string>仅 iOS 17.0 早期版本已实机测试；其他系统为实验性兼容。iOS 18 及以上仅尝试屏蔽普通通知，灵动岛功能暂不启用。&#10;独立运行 · 免费使用 · 无需联网授权</string></dict>
 <dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>开发作者：Mango</string></dict>
-<dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>当前版本：0.1.0beta11</string></dict>
+<dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>当前版本：0.1.0beta12</string></dict>
 <dict><key>cell</key><string>PSStaticTextCell</string><key>label</key><string>目标系统：iOS 16.0–27.0.2</string></dict>
 </array></dict></plist>
