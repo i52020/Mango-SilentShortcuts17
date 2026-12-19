@@ -12,3 +12,6 @@
 Beta5：为共享 PreferenceLoader 目录中的全部图标使用插件专属文件名，修复与其他插件的 icon.png / icon@2x.png / icon@3x.png 重名冲突。不使用 Replaces、Conflicts 或强制覆盖其他软件包。
 
 Beta6：精简软件包简介，保留 Beta5 的功能、系统范围限制及文件冲突修复。
+
+### 0.1.0beta7
+New installation receipt notice: postinst writes a package-specific, unique receipt on configure (including reinstall/upgrade/downgrade with supported package), and SpringBoard snapshots it at injection. On confirmed unlocked home screen, display a compact pink glass card with app icon, package version, QQ group link when resource is available, and 3-second manual/automatic close. Consume receipt once; postrm removes on uninstall. Two Mango tweaks coordinate through a process-wide associated-object queue. No forced respring, network requests or notification hooks changed. Rootless and RootHide package script verification is included; actual installation/unlock/UI compatibility needs device testing.

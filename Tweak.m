@@ -9,6 +9,14 @@
 #include <stdbool.h>
 #import <notify.h>
 
+#define MANGO_INSTALL_TITLE @"屏蔽快捷指令通知"
+#define MANGO_INSTALL_VERSION @"0.1.0beta7"
+#define MANGO_INSTALL_ID @"com.silentshortcuts17.tweak"
+#define MANGO_INSTALL_BUNDLE @"MangoSilentShortcutsPrefs"
+#define MANGO_INSTALL_ICON @"MangoIcon.jpg"
+#define MANGO_INSTALL_MESSAGE @"静默运行，保留每一份便捷。"
+#import "MangoInstallNotice.h"
+
 static atomic_bool masterEnabled = true;
 static int preferencesToken;
 static NSString * const kSettingsPath = @"/var/mobile/Library/Preferences/com.silentshortcuts17.tweak.plist";
@@ -18,7 +26,7 @@ static void ReloadMasterSwitch(void) {
 }
 static BOOL Enabled(void) { return atomic_load(&masterEnabled); }
 
-// SilentShortcuts17 0.1.0beta6 — experimental, SpringBoard only.
+// SilentShortcuts17 0.1.0beta7 — experimental, SpringBoard only.
 // Never changes workflow execution, permissions or system daemons.
 static BOOL muteNotifications = YES, muteIsland = YES, diagnostic = YES;
 static NSArray<NSString *> *extraElementIDs;
@@ -168,6 +176,7 @@ __attribute__((constructor)) static void InitSilentShortcuts17(void) {
         NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
         BOOL supported = os.majorVersion == 16 || os.majorVersion == 17 || os.majorVersion == 18 || os.majorVersion == 26 || (os.majorVersion == 27 && os.minorVersion == 0 && os.patchVersion <= 2);
         if (!supported) return;
+        MangoInstallNoticeStart();
         ReloadMasterSwitch();
         notify_register_dispatch("com.silentshortcuts17.tweak/preferences.changed", &preferencesToken, dispatch_get_main_queue(), ^(int token) { (void)token; ReloadMasterSwitch(); });
         NSDictionary *p = [NSDictionary dictionaryWithContentsOfFile:kSettingsPath];

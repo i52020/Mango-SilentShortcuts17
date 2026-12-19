@@ -1,0 +1,19 @@
+#!/bin/sh
+# Installation receipt only; do not respring, restart daemons or launch apps.
+[ "$1" = configure ] || exit 0
+dir=/var/mobile/Library/Preferences
+# RootHide bootstrap paths are rooted at jbroot; /rootfs maps to iOS.
+if [ -d /rootfs/var/mobile/Library/Preferences ]; then
+    dir=/rootfs/var/mobile/Library/Preferences
+fi
+[ -d "$dir" ] || exit 0
+path="$dir/com.silentshortcuts17.tweak.install-receipt"
+tmp=$(mktemp "$path.tmp.XXXXXX") || exit 0
+if printf '%s\n%s\n' '0.1.0beta7' "$(date +%s)-$$-${tmp##*/}" > "$tmp" &&
+   chown 501:501 "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$path"; then
+    :
+else
+    rm -f "$tmp"
+    echo "Mango: installation receipt could not be saved" >&2
+fi
+exit 0

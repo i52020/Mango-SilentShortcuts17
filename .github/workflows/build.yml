@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/build.yml'
       - 'Tweak.m'
+      - 'MangoInstallNotice.h'
       - 'Makefile'
       - 'control'
       - 'SilentShortcuts17.plist'
@@ -71,6 +72,13 @@ jobs:
           for deb in packages/*.deb; do
             test -f "$deb"
             dpkg-deb -I "$deb"
+            scripts=$(mktemp -d)
+            dpkg-deb -e "$deb" "$scripts"
+            test -x "$scripts/postinst"
+            test -x "$scripts/postrm"
+            sh -n "$scripts/postinst"
+            sh -n "$scripts/postrm"
+            grep -F '0.1.0beta7' "$scripts/postinst"
             dpkg-deb -c "$deb"
             scratch=$(mktemp -d)
             dpkg-deb -x "$deb" "$scratch"

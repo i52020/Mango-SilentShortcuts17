@@ -1,0 +1,9 @@
+#!/bin/sh
+case "$1" in
+    remove|purge)
+        dir=/var/mobile/Library/Preferences
+        [ ! -d /rootfs/var/mobile/Library/Preferences ] || dir=/rootfs/var/mobile/Library/Preferences
+        rm -f "$dir/com.silentshortcuts17.tweak.install-receipt" || :
+        ;;
+esac
+exit 0
